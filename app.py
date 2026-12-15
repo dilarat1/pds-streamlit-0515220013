@@ -1,5 +1,4 @@
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 import seaborn as sns
 import streamlit as st
@@ -11,12 +10,12 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 # ---------------------------------------------------------------
-# Sayfa ayarları
+# Page configuration
 # ---------------------------------------------------------------
-st.set_page_config(page_title="Pirinç Çeşidi Sınıflandırma", layout="wide")
+st.set_page_config(page_title="Rice Variety Classification", layout="wide")
 
 
-# Veriyi bir kere okuyup önbellekte tutar (uygulama hızlı kalır)
+# Cache the dataset so the app stays fast
 @st.cache_data
 def load_data():
     return pd.read_csv("data/rice.csv")
@@ -29,7 +28,7 @@ FEATURES = [c for c in df.columns if c != TARGET]
 
 @st.cache_resource
 def train_model_and_artifacts(data: pd.DataFrame):
-    """Veriyi eğitim/test olarak böler, özellik önemini ve kNN pipeline'ını eğitir."""
+    """Split data into train/test, compute feature importance, and fit kNN pipeline."""
     X = data[FEATURES]
     y = data[TARGET]
 
@@ -37,18 +36,18 @@ def train_model_and_artifacts(data: pd.DataFrame):
         X, y, test_size=0.2, random_state=42, stratify=y
     )
 
-    # Sekme 4 için sadece eğitim seti üzerinde Random Forest özellik önemi
+    # Random Forest feature importance on the training set only (no data leakage)
     rf_selector = RandomForestClassifier(n_estimators=100, random_state=42)
     rf_selector.fit(X_train, y_train)
     importance_df = (
         pd.DataFrame(
-            {"Özellik": FEATURES, "Önem Skoru": rf_selector.feature_importances_}
+            {"Feature": FEATURES, "Importance": rf_selector.feature_importances_}
         )
-        .sort_values("Önem Skoru", ascending=False)
+        .sort_values("Importance", ascending=False)
         .reset_index(drop=True)
     )
 
-    # Sekme 5 ve 6 için veri sızıntısız (leakage-free) kNN Pipeline
+    # Leakage-free kNN Pipeline for Tab 5 and Tab 6
     model = Pipeline(
         [
             ("scaler", StandardScaler()),
@@ -77,56 +76,56 @@ def train_model_and_artifacts(data: pd.DataFrame):
 
 artifacts = train_model_and_artifacts(df)
 
-st.title("🌾 Pirinç Çeşidi Sınıflandırma Uygulaması")
-st.caption("Veri Bilimi İçin Programlama – Dönem Projesi")
+st.title("🌾 Rice Variety Classification App")
+st.caption("Programming for Data Science – Term Project")
 
 tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
     [
-        "1 - Veriye Genel Bakış",
-        "2 - Veri Görselleştirme",
-        "3 - Veri Ön İşleme",
-        "4 - Özellik Önemi",
-        "5 - Sınıflandırma Modeli",
-        "6 - Tahmin Yap",
+        "1 - Data Overview",
+        "2 - Data Visualization",
+        "3 - Data Pre-processing",
+        "4 - Feature Importance",
+        "5 - Classification Model",
+        "6 - Make a Prediction",
     ]
 )
 
 # ---------------------------------------------------------------
-# SEKME 1 - Veriye Genel Bakış
+# TAB 1 - Data Overview
 # ---------------------------------------------------------------
 with tab1:
-    st.header("Veriye Genel Bakış")
+    st.header("Data Overview")
 
-    st.subheader("Veri seti ve problem")
+    st.subheader("Dataset and Problem")
     st.markdown(
         """
-**Veri seti:** Rice (Cammeo and Osmancik)
-**Kaynak:** [UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/545/rice+cammeo+and+osmancik)
-(Cinar, I. ve Koklu, M., 2019, Selçuk Üniversitesi). Lisans: CC BY 4.0.
+**Dataset:** Rice (Cammeo and Osmancik)  
+**Source:** [UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/545/rice+cammeo+and+osmancik)
+(Cinar, I. & Koklu, M., 2019, Selcuk University). License: CC BY 4.0.
 
-**Problem:** Bir pirinç tanesinin şekil ölçülerine bakarak hangi çeşit olduğunu
-(Cammeo veya Osmancik) tahmin edebilir miyiz?
+**Problem:** Can we predict whether a rice grain belongs to the **Cammeo** or
+**Osmancik** variety based on its image-measured morphological (shape) features?
 
-**Neden önemli?** Pirinç, dünyada çok sayıda insanın temel besin kaynağıdır ve
-Türkiye'de sertifikalı olarak yetiştirilen çeşitleri vardır. Çeşit ayrımı kalite
-kontrolü ve ürün sınıflandırması için gereklidir. Görüntüden ölçülen şekil
-özellikleriyle çeşidi otomatik tahmin edebilen bir model, üreticilere ve gıda
-işleyen tesislere hızlı ve düşük maliyetli bir kontrol imkânı sağlayabilir.
+**Why it matters today:** Rice is a staple food for billions of people worldwide,
+and certified varieties such as Cammeo and Osmancik are widely cultivated in Turkey.
+Distinguishing varieties accurately is essential for quality control, seed purity,
+and pricing in food processing. An automated classifier using simple shape
+measurements offers producers and mills a fast, low-cost quality inspection tool.
 """
     )
 
-    st.subheader("Satırlar, hedef ve yordayıcı değişkenler")
+    st.subheader("Rows, Target, and Predictive Variables")
     st.markdown(
         f"""
-- **Her satır** bir pirinç tanesini temsil eder (görüntüsünden ölçülmüştür).
-- **Hedef değişken:** `{TARGET}` (pirinç çeşidi: Cammeo / Osmancik).
-- **Yordayıcı değişkenler:** {len(FEATURES)} adet sayısal şekil özelliği.
+- **Each row** represents a single rice grain (measured from an image).
+- **Target variable:** `{TARGET}` (rice variety: Cammeo / Osmancik).
+- **Predictive variables:** {len(FEATURES)} numeric shape attributes.
 """
     )
 
-    aciklamalar = pd.DataFrame(
+    descriptions = pd.DataFrame(
         {
-            "Değişken": [
+            "Variable": [
                 "Area",
                 "Perimeter",
                 "Major_Axis_Length",
@@ -135,85 +134,80 @@ işleyen tesislere hızlı ve düşük maliyetli bir kontrol imkânı sağlayabi
                 "Convex_Area",
                 "Extent",
             ],
-            "Anlamı": [
-                "Tanenin sınırları içindeki piksel sayısı (alan)",
-                "Tanenin çevre uzunluğu",
-                "Tanenin en uzun ekseni",
-                "Tanenin en kısa ekseni",
-                "Tanenin ne kadar yuvarlak olduğunu gösteren ölçü",
-                "Tanenin etrafındaki en küçük dışbükey kabuğun piksel sayısı",
-                "Tanenin kapladığı alanın, onu çevreleyen dikdörtgene oranı",
+            "Description": [
+                "Number of pixels within the boundaries of the rice grain",
+                "Perimeter of the rice grain",
+                "Length of the longest line that can be drawn across the grain",
+                "Length of the shortest line that can be drawn across the grain",
+                "Measure of how round vs. elongated the grain is",
+                "Number of pixels in the smallest convex hull enclosing the grain",
+                "Ratio of the grain area to the bounding rectangle area",
             ],
         }
     )
-    st.table(aciklamalar)
+    st.table(descriptions)
 
-    st.subheader("Verinin önizlemesi")
+    st.subheader("Data Preview")
     st.dataframe(df.head(20), width="stretch")
 
     col1, col2 = st.columns(2)
     with col1:
-        st.metric("Satır sayısı", df.shape[0])
+        st.metric("Number of rows", df.shape[0])
     with col2:
-        st.metric("Sütun sayısı", df.shape[1])
+        st.metric("Number of columns", df.shape[1])
 
-    st.subheader("Veri tipleri")
-    st.dataframe(df.dtypes.astype(str).rename("Veri tipi").to_frame())
+    st.subheader("Data Types")
+    st.dataframe(df.dtypes.astype(str).rename("Data type").to_frame())
 
-    st.subheader("Özet istatistikler (describe)")
+    st.subheader("Summary Statistics (describe)")
     st.dataframe(df.describe().T, width="stretch")
 
-    st.subheader("Eksik değer kontrolü")
-    toplam_eksik = int(df.isna().sum().sum())
-    if toplam_eksik == 0:
-        st.success("Veri setinde eksik değer yoktur.")
+    st.subheader("Missing Value Check")
+    total_missing = int(df.isna().sum().sum())
+    if total_missing == 0:
+        st.success("There are no missing values in the dataset.")
     else:
-        st.warning(f"Toplam {toplam_eksik} eksik değer var.")
-        st.dataframe(df.isna().sum().rename("Eksik değer sayısı").to_frame())
+        st.warning(f"There are {total_missing} missing values.")
+        st.dataframe(df.isna().sum().rename("Missing count").to_frame())
 
-    st.subheader("Hedef değişkenin sınıf dağılımı")
-    sayilar = df[TARGET].value_counts()
-    yuzdeler = (sayilar / len(df) * 100).round(1)
+    st.subheader("Target Class Distribution")
+    counts = df[TARGET].value_counts()
+    percentages = (counts / len(df) * 100).round(1)
 
     col_a, col_b = st.columns(2)
     with col_a:
         st.dataframe(
-            pd.DataFrame({"Tane sayısı": sayilar, "Yüzde (%)": yuzdeler})
+            pd.DataFrame({"Grain count": counts, "Percentage (%)": percentages})
         )
     with col_b:
-        st.bar_chart(sayilar)
+        st.bar_chart(counts)
 
-    en_buyuk = sayilar.idxmax()
-    en_kucuk = sayilar.idxmin()
+    largest = counts.idxmax()
+    smallest = counts.idxmin()
     st.write(
-        f"En çok örnek **{en_buyuk}** sınıfında ({sayilar.max()} tane, "
-        f"%{yuzdeler.max()}), en az örnek **{en_kucuk}** sınıfındadır "
-        f"({sayilar.min()} tane, %{yuzdeler.min()}). Sınıflar tamamen eşit "
-        "değildir ama aralarındaki fark büyük de değildir; bu yüzden sınıf "
-        "dengesizliği ciddi bir sorun oluşturmuyor."
+        f"The majority class is **{largest}** ({counts.max()} grains, "
+        f"{percentages.max()}%), while **{smallest}** has {counts.min()} grains "
+        f"({percentages.min()}%). Although not perfectly balanced, the difference "
+        "is moderate and does not pose a severe class imbalance problem."
     )
 
 # ---------------------------------------------------------------
-# SEKME 2 - Veri Görselleştirme
+# TAB 2 - Data Visualization
 # ---------------------------------------------------------------
 with tab2:
-    st.header("Veri Görselleştirme")
+    st.header("Data Visualization")
     st.write(
-        "Bu bölümde iki pirinç çeşidinin (**Cammeo** ve **Osmancik**) şekil "
-        "özelliklerine göre nasıl ayrıldığını incelemek için üç farklı grafik türü kullanılmıştır."
+        "This section explores how the two rice varieties (**Cammeo** and "
+        "**Osmancik**) differ across morphological features using three chart types."
     )
 
     # 1) Scatter Plot
-    st.subheader("1. Saçılım Grafiği (Scatter Plot)")
+    st.subheader("1. Scatter Plot")
     sc_col1, sc_col2 = st.columns(2)
     with sc_col1:
-        x_var = st.selectbox(
-            "X ekseni değişkeni:", FEATURES, index=2, key="scatter_x"
-        )
+        x_var = st.selectbox("X-axis variable:", FEATURES, index=2, key="scatter_x")
     with sc_col2:
-        y_var = st.selectbox(
-            "Y ekseni değişkeni:", FEATURES, index=3, key="scatter_y"
-        )
+        y_var = st.selectbox("Y-axis variable:", FEATURES, index=3, key="scatter_y")
 
     chart_col1, text_col1 = st.columns([2, 1])
     with chart_col1:
@@ -227,29 +221,28 @@ with tab2:
             palette="Set2",
             ax=ax1,
         )
-        ax1.set_title(f"{x_var} ve {y_var} İlişkisi (Sınıfa Göre)")
+        ax1.set_title(f"{x_var} vs. {y_var} by Class")
         ax1.set_xlabel(x_var)
         ax1.set_ylabel(y_var)
         st.pyplot(fig1)
         plt.close(fig1)
     with text_col1:
-        st.markdown("**Grafik Yorumu**")
+        st.markdown("**Interpretation**")
         st.write(
-            f"Bu saçılım grafiği seçilen **{x_var}** ve **{y_var}** değişkenlerinin "
-            "iki pirinç çeşidi için nasıl dağıldığını gösterir. Varsayılan olarak "
-            "`Major_Axis_Length` ve `Minor_Axis_Length` karşılaştırıldığında **Cammeo** "
-            "tanelerinin daha uzun ana eksene sahip olduğu, **Osmancik** tanelerinin ise "
-            "daha küçük değerlerde yoğunlaştığı görülür. Sınıflar arasında belirgin bir "
-            "ayrım bölgesi vardır ancak sınırda bir miktar örtüşme de gözlemlenir; bu da "
-            "birden fazla özelliğin birlikte kullanılmasını önemli kılar."
+            f"This scatter plot shows the relationship between **{x_var}** and "
+            f"**{y_var}** coloured by rice variety. By default (`Major_Axis_Length` "
+            "vs. `Minor_Axis_Length`), **Cammeo** grains clearly cluster at higher "
+            "major-axis lengths, whereas **Osmancik** grains tend to be shorter. "
+            "There is a visible separation boundary with a modest overlap region, "
+            "showing that combining multiple shape features helps classification."
         )
 
     st.divider()
 
     # 2) Box Plot
-    st.subheader("2. Kutu Grafiği (Box Plot)")
+    st.subheader("2. Box Plot")
     box_var = st.selectbox(
-        "Sınıflar arasında karşılaştırılacak değişken:",
+        "Variable to compare across classes:",
         FEATURES,
         index=0,
         key="box_var",
@@ -258,29 +251,36 @@ with tab2:
     chart_col2, text_col2 = st.columns([2, 1])
     with chart_col2:
         fig2, ax2 = plt.subplots(figsize=(7, 4.5))
-        sns.boxplot(data=df, x=TARGET, y=box_var, palette="Set2", ax=ax2)
-        ax2.set_title(f"{box_var} Değişkeninin Sınıflara Göre Dağılımı")
-        ax2.set_xlabel("Pirinç Çeşidi (Class)")
+        sns.boxplot(
+            data=df,
+            x=TARGET,
+            y=box_var,
+            hue=TARGET,
+            palette="Set2",
+            legend=False,
+            ax=ax2,
+        )
+        ax2.set_title(f"{box_var} Distribution Across Classes")
+        ax2.set_xlabel("Rice Variety (Class)")
         ax2.set_ylabel(box_var)
         st.pyplot(fig2)
         plt.close(fig2)
     with text_col2:
-        st.markdown("**Grafik Yorumu**")
+        st.markdown("**Interpretation**")
         st.write(
-            f"Bu kutu grafiği **{box_var}** değişkeninin medyanını, çeyrekler arası "
-            "yayılımını ve aykırı değerlerini iki sınıf için karşılaştırır. `Area` gibi "
-            "boyut özelliklerinde **Cammeo** çeşidinin medyanı **Osmancik** çeşidine göre "
-            "belirgin şekilde daha yüksektir. Her iki grupta da uçlarda az sayıda aykırı "
-            "değer görülse de medyan farkı bu değişkenin sınıflandırmada güçlü bir ayırt "
-            "edici olduğunu gösterir."
+            f"This box plot compares the median, interquartile range, and outliers "
+            f"of **{box_var}** between Cammeo and Osmancik. For size-related attributes "
+            "like `Area`, **Cammeo** has a noticeably higher median than **Osmancik**. "
+            "Only a small number of outliers appear at the extremes, so this feature "
+            "provides strong discriminatory power for the classifier."
         )
 
     st.divider()
 
     # 3) Histogram
-    st.subheader("3. Dağılım Grafiği (Histogram)")
+    st.subheader("3. Histogram")
     hist_var = st.selectbox(
-        "Histogramı çizilecek değişken:", FEATURES, index=4, key="hist_var"
+        "Variable to plot:", FEATURES, index=4, key="hist_var"
     )
 
     chart_col3, text_col3 = st.columns([2, 1])
@@ -295,35 +295,33 @@ with tab2:
             palette="Set2",
             ax=ax3,
         )
-        ax3.set_title(f"{hist_var} Değişkeninin Histogramı")
+        ax3.set_title(f"Distribution of {hist_var} by Class")
         ax3.set_xlabel(hist_var)
-        ax3.set_ylabel("Frekans (Tane Sayısı)")
+        ax3.set_ylabel("Count")
         st.pyplot(fig3)
         plt.close(fig3)
     with text_col3:
-        st.markdown("**Grafik Yorumu**")
+        st.markdown("**Interpretation**")
         st.write(
-            f"Bu histogram **{hist_var}** değişkeninin frekans dağılımını sınıflara göre "
-            "gösterir. Örneğin `Eccentricity` incelendiğinde **Cammeo** tanelerinin daha "
-            "yüksek eksantriklik (daha uzun/ince form) değerlerine kaydığı, **Osmancik** "
-            "tanelerinin ise daha yuvarlak forma yakın kaldığı görülür. Tek başına "
-            "dağılımlar kısmen örtüşse de şekil ve boyut özellikleri birleştiğinde sınıflar "
-            "yüksek doğrulukla ayrılabilir."
+            f"This histogram displays the frequency distribution of **{hist_var}** "
+            "for each variety. For `Eccentricity`, **Cammeo** shifts toward higher "
+            "values (more elongated grains), while **Osmancik** tends toward lower "
+            "values (rounder grains). Although single-variable distributions overlap "
+            "partially, combining them enables high-accuracy classification."
         )
 
 # ---------------------------------------------------------------
-# SEKME 3 - Veri Ön İşleme
+# TAB 3 - Data Pre-processing
 # ---------------------------------------------------------------
 with tab3:
-    st.header("Veri Ön İşleme")
+    st.header("Data Pre-processing")
 
-    st.subheader("1. Eksik Değer Kontrolü")
+    st.subheader("1. Missing Value Check")
     st.success(
-        "Veri setinde toplam **0 eksik değer** bulunmaktadır. Bu nedenle herhangi bir "
-        "doldurma (imputation) işlemi uygulanmasına gerek yoktur."
+        "The dataset contains **0 missing values**, so no imputation step is required."
     )
 
-    st.subheader("2. Korelasyon Analizi (Isı Haritası)")
+    st.subheader("2. Correlation Analysis (Heatmap)")
     corr_matrix = df[FEATURES].corr()
 
     corr_col1, corr_col2 = st.columns([2, 1])
@@ -337,31 +335,30 @@ with tab3:
             center=0,
             ax=ax_corr,
         )
-        ax_corr.set_title("Sayısal Özellikler Arası Korelasyon Isı Haritası")
+        ax_corr.set_title("Correlation Heatmap of Numeric Features")
         st.pyplot(fig_corr)
         plt.close(fig_corr)
     with corr_col2:
-        st.markdown("**Korelasyon Yorumu**")
+        st.markdown("**Correlation Interpretation**")
         st.write(
-            "Isı haritasında boyut temelli özelliklerin kendi aralarında çok yüksek "
-            "pozitif korelasyona sahip olduğu görülmektedir: örneğin `Area` ile "
-            "`Convex_Area` (**0.999**), `Area` ile `Perimeter` (**0.97**) ve "
-            "`Area` ile `Major_Axis_Length` (**0.90**). Buna karşılık `Extent` "
-            "diğer değişkenlerle neredeyse ilişkisizdir (korelasyon -0.06 civarı). "
-            "Bu durum boyut değişkenlerinin benzer bilgiyi taşıdığını gösterir."
+            "The heatmap reveals strong positive correlations among size-based "
+            "attributes: `Area` and `Convex_Area` (**0.999**), `Area` and "
+            "`Perimeter` (**0.97**), and `Area` and `Major_Axis_Length` (**0.90**). "
+            "In contrast, `Extent` is nearly uncorrelated with size features "
+            "(around -0.06). This indicates that size variables carry overlapping "
+            "geometric information."
         )
 
     st.divider()
 
-    st.subheader("3. Ölçek Kontrolü (Scale Check) ve Standardizasyon")
+    st.subheader("3. Scale Check & Standardization")
     st.write(
-        "Sayısal değişkenlerin değer aralıkları incelendiğinde çok büyük ölçek "
-        "farkları görülmektedir: örneğin `Area` **7.551 – 18.913** ve `Convex_Area` "
-        "**7.723 – 19.099** aralığında iken `Eccentricity` **0.78 – 0.95** ve "
-        "`Extent` **0.50 – 0.86** aralığındadır."
+        "Inspecting the value ranges shows vastly different scales: `Area` spans "
+        "**7,551 – 18,913** and `Convex_Area` spans **7,723 – 19,099**, whereas "
+        "`Eccentricity` spans **0.78 – 0.95** and `Extent` spans **0.50 – 0.86**."
     )
 
-    # Önce / Sonra karşılaştırması (keşif amaçlı gösterim)
+    # Before / After demonstration for exploration
     scaler_demo = StandardScaler()
     df_scaled_demo = pd.DataFrame(
         scaler_demo.fit_transform(df[FEATURES]), columns=FEATURES
@@ -372,105 +369,106 @@ with tab3:
 
     b_col, a_col = st.columns(2)
     with b_col:
-        st.markdown("**Ölçekleme Öncesi (Ham Değerler)**")
+        st.markdown("**Before Scaling (Raw Values)**")
         st.dataframe(before_stats, width="stretch")
     with a_col:
-        st.markdown("**Ölçekleme Sonrası (Z-score Standardizasyon)**")
+        st.markdown("**After Scaling (Z-score Standardization)**")
         st.dataframe(after_stats, width="stretch")
 
-    st.markdown("**Ölçek Kontrolü Kararı**")
+    st.markdown("**Scale Check Decision**")
     st.info(
-        "**Karar: Standardizasyon (Z-score) GEREKLİDİR.**\n\n"
-        "Sekme 5'te mesafe temelli bir algoritma olan **k-Nearest Neighbors (kNN)** "
-        "kullanılacaktır. Ölçekleme yapılmazsa değeri binlerle ifade edilen `Area` ve "
-        "`Convex_Area` değişkenleri Öklid mesafesini tek başına domine eder; `Eccentricity` "
-        "ve `Extent` gibi 0–1 aralığındaki özelliklerin etkisi kaybolur. Standardizasyon "
-        "ile tüm özellikler ortalama 0 ve standart sapma 1 olacak şekilde eşit ölçeğe getirilir."
+        "**Decision: Standardization (Z-score) IS NEEDED.**\n\n"
+        "In Tab 5 we use **k-Nearest Neighbors (kNN)**, which is a distance-based "
+        "algorithm. Without scaling, `Area` and `Convex_Area` (in the thousands) "
+        "would dominate Euclidean distances while `Eccentricity` and `Extent` "
+        "(between 0 and 1) would have virtually no impact. Standardization puts "
+        "all features on a common scale (mean 0, standard deviation 1)."
     )
 
     st.warning(
-        "**Veri Sızıntısı (Data Leakage) Notu:** Yukarıdaki tablo yalnızca keşif ve "
-        "önce/sonra etkisini göstermek amacıyla tüm veri üzerinde çizilmiştir. "
-        "Sekme 5'teki gerçek modellemede `StandardScaler` bir `Pipeline` içinde "
-        "**yalnızca eğitim setine (`X_train`)** fit edilir; test setine ve Sekme 6'daki "
-        "kullanıcı girdilerine ise aynı eğitim istatistikleriyle uygulanır."
+        "**Data Leakage Note:** The table above demonstrates scaling on the full "
+        "dataset for exploratory visualization only. In Tab 5, `StandardScaler` "
+        "is placed inside a `scikit-learn Pipeline` so it is fitted **only on "
+        "the training set (`X_train`)** and applied unchanged to `X_test` and Tab 6 inputs."
     )
 
 # ---------------------------------------------------------------
-# SEKME 4 - Özellik Önemi
+# TAB 4 - Feature Importance
 # ---------------------------------------------------------------
 with tab4:
-    st.header("Özellik Önemi (Feature Importance)")
+    st.header("Feature Importance & Selection")
     st.write(
-        "Hangi şekil özelliklerinin pirinç çeşidini tahmin etmede en fazla katkı "
-        "sağladığını belirlemek için **yalnızca eğitim seti (`X_train`, %80)** üzerinde "
-        "**Random Forest Özellik Önemi (`feature_importances_`)** yöntemi uygulanmıştır. "
-        "Tüm özellikler sayısal olduğu ve doğrusal olmayan sınırları da yakalayabildiği "
-        "için bu yöntem tercih edilmiştir."
+        "To identify which shape attributes contribute most to the classification "
+        "decision, **Random Forest Feature Importance (`feature_importances_`)** "
+        "was computed **on the training set (`X_train`, 80%) only**. This method "
+        "is well-suited for continuous numeric predictors and captures non-linear "
+        "relationships."
     )
 
     imp_df = artifacts["importance_df"]
 
     imp_col1, imp_col2 = st.columns([1, 1.5])
     with imp_col1:
-        st.markdown("**Sıralı Özellik Önemi Tablosu**")
+        st.markdown("**Sorted Feature Importance Table**")
         st.dataframe(
-            imp_df.style.format({"Önem Skoru": "{:.4f}"}),
+            imp_df.style.format({"Importance": "{:.4f}"}),
             width="stretch",
         )
     with imp_col2:
         fig_imp, ax_imp = plt.subplots(figsize=(7, 4.2))
         sns.barplot(
             data=imp_df,
-            x="Önem Skoru",
-            y="Özellik",
+            x="Importance",
+            y="Feature",
+            hue="Feature",
             palette="viridis",
+            legend=False,
             ax=ax_imp,
         )
-        ax_imp.set_title("Random Forest Özellik Önemi Sıralaması (Eğitim Seti)")
-        ax_imp.set_xlabel("Önem Skoru")
-        ax_imp.set_ylabel("Özellik")
+        ax_imp.set_title("Random Forest Feature Importance (Training Set)")
+        ax_imp.set_xlabel("Importance Score")
+        ax_imp.set_ylabel("Feature")
         st.pyplot(fig_imp)
         plt.close(fig_imp)
 
-    st.subheader("Sıralama Yorumu")
+    st.subheader("Interpretation of the Ranking")
     st.write(
-        "Tablo ve grafik incelendiğinde sınıflandırmaya en yüksek katkıyı "
-        f"**{imp_df.loc[0, 'Özellik']}** ({imp_df.loc[0, 'Önem Skoru']:.3f}), "
-        f"**{imp_df.loc[1, 'Özellik']}** ({imp_df.loc[1, 'Önem Skoru']:.3f}) ve "
-        f"**{imp_df.loc[2, 'Özellik']}** ({imp_df.loc[2, 'Önem Skoru']:.3f}) "
-        "özelliklerinin sağladığı görülür. Bu sonuç Sekme 2'deki grafiklerle de "
-        "uyumludur: Cammeo ve Osmancik çeşitleri temel olarak tanenin uzunluğu, çevresi "
-        "ve alanı bakımından ayrışmaktadır. Buna karşılık `Extent` ve `Minor_Axis_Length` "
-        "iki sınıf arasında daha çok örtüştüğü için en düşük önem skorlarına sahiptir. "
-        "Veri seti zaten yalnızca 7 özellikten oluştuğu için tüm özellikler modelde tutulmuştur."
+        "The top contributors are "
+        f"**{imp_df.loc[0, 'Feature']}** ({imp_df.loc[0, 'Importance']:.3f}), "
+        f"**{imp_df.loc[1, 'Feature']}** ({imp_df.loc[1, 'Importance']:.3f}), and "
+        f"**{imp_df.loc[2, 'Feature']}** ({imp_df.loc[2, 'Importance']:.3f}). "
+        "This aligns with the charts in Tab 2: Cammeo and Osmancik grains differ "
+        "most in grain length, perimeter, and overall area. Meanwhile, `Extent` and "
+        "`Minor_Axis_Length` have the lowest scores because their distributions "
+        "overlap more heavily between the two classes. Since the dataset has only "
+        "7 compact features, all 7 are retained for modeling."
     )
 
 # ---------------------------------------------------------------
-# SEKME 5 - Sınıflandırma Modeli
+# TAB 5 - Classification Model
 # ---------------------------------------------------------------
 with tab5:
-    st.header("Sınıflandırma Modeli")
+    st.header("Classification Model")
 
     model_col, perf_col = st.columns([2, 1])
 
     with model_col:
-        st.subheader("Model Kurulumu ve Veri Sızıntısız Pipeline")
+        st.subheader("Model Setup & Leakage-Free Pipeline")
         st.markdown(
             """
-- **Veri Bölme:** Veri seti `%80 eğitim` (3.048 tane) ve `%20 test` (762 tane) olarak
-  `stratify=y` ve `random_state=42` ile bölünmüştür.
-- **Algoritma Seçimi:** **k-Nearest Neighbors (`KNeighborsClassifier(n_neighbors=5)`)**
-  seçilmiştir. Tüm yordayıcı değişkenler sürekli sayısal şekil ölçümleri olduğu için
-  benzer şekle sahip pirinç taneleri özellik uzayında birbirine yakın konumlanır.
-- **Veri Sızıntısı Önleme:** Sekme 3'teki ölçek kontrolü kararı doğrultusunda
-  `StandardScaler()` ve `KNeighborsClassifier` bir `scikit-learn Pipeline` içine
-  alınmıştır. Böylece ölçekleyici **yalnızca eğitim setinden** öğrenir ve test seti
-  ile kullanıcı girdilerine aynı dönüşüm uygulanır.
+- **Train/Test Split:** The dataset is split into **80% training** (3,048 grains)
+  and **20% test** (762 grains) using `stratify=y` and `random_state=42`.
+- **Algorithm Choice:** **k-Nearest Neighbors (`KNeighborsClassifier(n_neighbors=5)`)**
+  was chosen because all 7 predictors are continuous geometric measurements, so
+  grains of the same variety lie close together in feature space.
+- **No Data Leakage:** Following our Tab 3 scale check decision, `StandardScaler()`
+  and `KNeighborsClassifier` are combined in a `scikit-learn Pipeline`. The scaler
+  learns mean and standard deviation **from the training set only**, then transforms
+  the test set and user inputs identically.
 """
         )
 
-        st.subheader("Test Seti Karışıklık Matrisi (Confusion Matrix)")
+        st.subheader("Test Set Confusion Matrix")
         fig_cm, ax_cm = plt.subplots(figsize=(5.5, 4))
         sns.heatmap(
             artifacts["cm"],
@@ -481,41 +479,40 @@ with tab5:
             yticklabels=artifacts["classes"],
             ax=ax_cm,
         )
-        ax_cm.set_title("Test Seti Karışıklık Matrisi")
-        ax_cm.set_xlabel("Tahmin Edilen Sınıf")
-        ax_cm.set_ylabel("Gerçek Sınıf")
+        ax_cm.set_title("Test Set Confusion Matrix")
+        ax_cm.set_xlabel("Predicted Class")
+        ax_cm.set_ylabel("True Class")
         st.pyplot(fig_cm)
         plt.close(fig_cm)
 
     with perf_col:
-        st.subheader("Model Performansı (Test Seti)")
-        st.metric("Doğruluk (Accuracy)", f"%{artifacts['accuracy'] * 100:.2f}")
-        st.metric("Hata Oranı (Error Rate)", f"%{artifacts['error_rate'] * 100:.2f}")
+        st.subheader("Model Performance (Test Set)")
+        st.metric("Accuracy", f"{artifacts['accuracy'] * 100:.2f}%")
+        st.metric("Error Rate", f"{artifacts['error_rate'] * 100:.2f}%")
         st.caption(
-            f"Test setindeki {len(artifacts['y_test'])} pirinç tanesi üzerinde "
-            "ölçülmüştür."
+            f"Evaluated on {len(artifacts['y_test'])} unseen rice grains in the test set."
         )
 
 # ---------------------------------------------------------------
-# SEKME 6 - Tahmin Yap
+# TAB 6 - Make a Prediction
 # ---------------------------------------------------------------
 with tab6:
-    st.header("Yeni Bir Pirinç Tanesi İçin Tahmin Yap")
+    st.header("Make a Prediction")
 
     pred_col, info_col = st.columns([2, 1])
 
     with info_col:
-        st.subheader("Model Güvenirliği")
-        st.metric("Test Doğruluğu (Accuracy)", f"%{artifacts['accuracy'] * 100:.2f}")
-        st.metric("Test Hata Oranı (Error Rate)", f"%{artifacts['error_rate'] * 100:.2f}")
+        st.subheader("Model Reliability")
+        st.metric("Test Accuracy", f"{artifacts['accuracy'] * 100:.2f}%")
+        st.metric("Test Error Rate", f"{artifacts['error_rate'] * 100:.2f}%")
         st.info(
-            "Girdiğiniz değerler, eğitim setinden öğrenilen `StandardScaler` ile "
-            "otomatik olarak ölçeklenip kNN modeline iletilir."
+            "Your input values are scaled using the exact `StandardScaler` fitted "
+            "on the training set before being passed to the kNN classifier."
         )
 
     with pred_col:
         with st.form("prediction_form"):
-            st.write("Pirinç tanesinin şekil ölçümlerini girin:")
+            st.write("Enter the shape measurements of a rice grain:")
             c1, c2 = st.columns(2)
             user_inputs = {}
             medians = df[FEATURES].median()
@@ -536,18 +533,18 @@ with tab6:
                         format=fmt,
                     )
 
-            submitted = st.form_submit_button("Tahmin Et", type="primary")
+            submitted = st.form_submit_button("Predict", type="primary")
 
         if submitted:
             input_df = pd.DataFrame([user_inputs])
             pred_class = artifacts["model"].predict(input_df)[0]
             probs = artifacts["model"].predict_proba(input_df)[0]
 
-            st.success(f"Tahmin Edilen Pirinç Çeşidi: **{pred_class}**")
+            st.success(f"Predicted Rice Variety: **{pred_class}**")
             prob_df = pd.DataFrame(
                 {
-                    "Pirinç Çeşidi": artifacts["classes"],
-                    "Olasılık": [f"%{p * 100:.1f}" for p in probs],
+                    "Rice Variety": artifacts["classes"],
+                    "Probability": [f"{p * 100:.1f}%" for p in probs],
                 }
             )
             st.table(prob_df)
