@@ -76,7 +76,7 @@ def train_model_and_artifacts(data: pd.DataFrame):
 
 artifacts = train_model_and_artifacts(df)
 
-st.title("🌾 Rice Variety Classification App")
+st.title("Rice Variety Classification App")
 st.caption("Programming for Data Science – Term Project")
 
 tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
