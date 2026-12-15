@@ -3,8 +3,8 @@
 **Öğrenci Adı Soyadı:** Dilara Toraman  
 **Öğrenci Numarası:** 0515220013  
 **Ders:** Programming for Data Science (Term Project)  
-**GitHub Deposu:** https://github.com/dilaratoraman/pds-streamlit-0515220013 *(kendi kullanıcı adınızla kontrol edin)*  
-**Canlı Uygulama (Streamlit Community Cloud):** *(Deploy ettikten sonra `https://....streamlit.app` linkini buraya ekleyin)*
+**GitHub Deposu:** https://github.com/dilarat1/pds-streamlit-0515220013  
+**Canlı Uygulama (Streamlit Community Cloud):** https://pds-app-0515220013-49lsalrnkxumkcudmgxd5h.streamlit.app/
 
 ---
 
